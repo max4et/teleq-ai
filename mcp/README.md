@@ -1,4 +1,6 @@
 # teleq-mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-max4et-teleq-ai-d70c461a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-max4et-teleq-ai-d70c461a)
+
 
 Let Claude (or any MCP client) put things on your TV through the [TeleQ](https://teleq.online) app:
 large text cards, slides, pictures, video and small HTML dashboards. It talks to the TV over your

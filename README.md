@@ -50,6 +50,8 @@ TeleQ is listed on Glama — you can browse the tools, check the quality score, 
 
 [![teleq-mcp MCP server](https://glama.ai/mcp/servers/max4et/teleq-ai/badges/score.svg)](https://glama.ai/mcp/servers/max4et/teleq-ai)
 [![TeleQ TV MCP connector](https://glama.ai/mcp/connectors/io.github.max4et/teleq/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.max4et/teleq)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-max4et-teleq-ai-d70c461a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-max4et-teleq-ai-d70c461a)
+
 
 - Server listing: https://glama.ai/mcp/servers/max4et/teleq-ai
 - Remote connector: https://glama.ai/mcp/connectors/io.github.max4et/teleq
