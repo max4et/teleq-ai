@@ -43,3 +43,13 @@ public `https://` links, and their HTML runs in a sandbox without network access
 This repository is generated from TeleQ's main (private) repository by `tools/ai/export-public.mjs`.
 Issues and pull requests are welcome here; changes are carried over by hand. Support: support@teleq.online.
 License: MIT.
+
+## Glama
+
+TeleQ is listed on Glama — you can browse the tools, check the quality score, and test it online with [MCP Inspector](https://glama.ai/mcp/inspector):
+
+[![teleq-mcp MCP server](https://glama.ai/mcp/servers/max4et/teleq-ai/badges/score.svg)](https://glama.ai/mcp/servers/max4et/teleq-ai)
+[![TeleQ TV MCP connector](https://glama.ai/mcp/connectors/io.github.max4et/teleq/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.max4et/teleq)
+
+- Server listing: https://glama.ai/mcp/servers/max4et/teleq-ai
+- Remote connector: https://glama.ai/mcp/connectors/io.github.max4et/teleq
