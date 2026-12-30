@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "teleq",
   "display_name": "TeleQ TV",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Show text, slides, pictures, video and live HTML dashboards on your TV with TeleQ, and see what it shows.",
   "long_description": "Claude puts slides, recipes, scoreboards, dashboards, photos and video on your Android TV through the TeleQ app, checks how they look with a snapshot and fixes them. Works over your home Wi-Fi: nothing goes through a cloud service. On first use Claude asks for the 9-digit code that TeleQ shows on the TV (Linked devices → Link an assistant). Back on the remote always stops what an assistant shows.",
   "author": {
@@ -31,7 +31,11 @@
   "tools": [
     {
       "name": "tv_status",
-      "description": "Check what the TV is showing right now (and its id, slide or queue position), whether a phone is also connected, the screen size and safe area, which tools this TV supports (capabilities), the language and country of the TV (search for content in that language) and which video services have their app on it (services_installed)."
+      "description": "Check what the TV is showing right now (id, slide/queue position, playback speed/loop, Showcase status, rotation, event_seq), phone connection, screen size and safe area, granular platform features (web_page, web_read, snapshot, tracks, volume, tts, rotation, signage, overlays, scenes, ask_viewer, local_upload…), available tools (capabilities), language, country, and installed video services."
+    },
+    {
+      "name": "get_content",
+      "description": "Read back the full content currently on screen (tool, arguments, content_id, title) so a new session can inspect and patch it."
     },
     {
       "name": "show_text",
@@ -43,15 +47,19 @@
     },
     {
       "name": "slides_control",
-      "description": "Go to the next, previous, first, last or a given slide of the presentation on screen."
+      "description": "Navigate a presentation (next, prev, first, last, goto) or, on Android TV, edit slides in place (update_slide, insert_slide, remove_slide, move_slide, set_notes) and push live JSON data / handler call to an HTML slide (update_data)."
+    },
+    {
+      "name": "canvas",
+      "description": "Show (action \"show\", default) or patch in place (action \"update\") a TV-safe structured board (menu, price list, grid, schedule list) rendered natively by TeleQ."
     },
     {
       "name": "show_html",
-      "description": "Show a self-contained HTML page (a dashboard, a chart, a scoreboard, a timer, a visual) full screen on the TV."
+      "description": "Show a self-contained HTML page (a dashboard, a chart, a scoreboard, a timer, a mini-app) full screen on the TV."
     },
     {
       "name": "update_text",
-      "description": "Replace the text of a card shown with show_text, in place and without flicker."
+      "description": "Update a card shown with show_text, in place and without flicker: replace the text, append to it, patch a substring (find/replace), or change its title/theme/size/align."
     },
     {
       "name": "update_html",
@@ -74,6 +82,50 @@
       "description": "Open an episode, a cartoon, a film, a music video or a channel in the TV's own app for that service: YouTube, YouTube Kids, Rutube, VK Video, Kinopoisk, ivi, Okko, Wink, START, PREMIER, KION, more.tv, Smotrim, MEGOGO, Netflix, Prime Video, Disney+, Max, Apple TV, Twitch, Vimeo, Dailymotion, Crunchyroll, Pluto TV, Tubi."
     },
     {
+      "name": "show_web",
+      "description": "Open a real web page full screen on the TV and keep it live (no logins/cookies, LAN blocked)."
+    },
+    {
+      "name": "show_map",
+      "description": "Show a live map full screen on the TV: a place or an address (query), a point (lat and lon), or a route (route.from → route.to)."
+    },
+    {
+      "name": "web_control",
+      "description": "Interact with or inspect the live page/map on the TV: scroll, page up/down, top/bottom, scroll_to, auto_scroll, zoom_in/out, set_zoom, set_user_agent (tv/desktop/mobile), css_inject (custom css / dark_mode), back/forward/reload, tap (x/y 0..1), type (into focused field), key, or read (returns title, URL, visible text, and clickable elements with 0..1 coordinates)."
+    },
+    {
+      "name": "overlay",
+      "description": "Pin, clear one, or clear all persistent overlays over whatever is on screen (clock, timer, ticker, qr, badge)."
+    },
+    {
+      "name": "scene",
+      "description": "Display (action \"show\", default) or patch a single zone/layout (action \"update\") in a multi-zone screen (fullscreen, split_h, split_v, pip, quad with text/html/image/web/map/clock/qr/video zones)."
+    },
+    {
+      "name": "audio",
+      "description": "Offline local Android TTS (action \"speak\", optional duck_media) or built-in chime / short https:// audio clip (action \"play_sound\")."
+    },
+    {
+      "name": "tv_settings",
+      "description": "Inspect or change TV settings: get, set_volume (0-100), adjust_volume (+/-), mute/unmute, set_rotation (0/90/180/270), set_display_mode (normal/ambient/dim/blackout), set_keep_awake, and (with separate APPS permission) list_apps / open_app."
+    },
+    {
+      "name": "ask_viewer",
+      "description": "Show an interactive question (choice 2-6, yes_no, scale 1-10, confirm) answered with the remote arrows and OK (Back cancels)."
+    },
+    {
+      "name": "events",
+      "description": "Read recent events (action \"get\") or long-poll for the next matching viewer/TV event (action \"wait\") from the ring buffer (slide_changed, playback_changed, viewer_back, page_url_changed, signage_changed, prompt_answered, html_event)."
+    },
+    {
+      "name": "show_widget",
+      "description": "Show a crisp, zero-network 10-foot widget without writing HTML: clock, timer, countdown, scoreboard, kanban, checklist, gallery, weather_card, qr_card."
+    },
+    {
+      "name": "library",
+      "description": "Manage named screen bookmarks (list, get, save, save_current, show, delete) or restore the previous screen (action \"undo\")."
+    },
+    {
       "name": "notify",
       "description": "Show a short notice for a few seconds on top of whatever is on screen, without interrupting a video."
     },
@@ -82,8 +134,16 @@
       "description": "Get a picture (at most 1280 px wide) of what TeleQ is showing right now, to check that your content fits and looks right."
     },
     {
+      "name": "media_tracks",
+      "description": "List or switch audio and subtitle tracks of the video playing on the TV, or attach an external subtitle from a public https:// URL or inline SRT/WebVTT text."
+    },
+    {
       "name": "playback",
-      "description": "Control the video that is playing on the TV: play, pause, seek to a position, or stop."
+      "description": "Control playback (play, pause, seek, skip_by, speed, loop, next, prev, goto, stop) and on Android TV manage the active queue on the fly (queue_get, queue_append, queue_remove, queue_reorder, queue_clear)."
+    },
+    {
+      "name": "signage",
+      "description": "Control Showcase playback/settings (enable, disable, pause, resume, next, preview, capture_current, set_settings) or manage the saved plan (get, upsert_playlist, delete_playlist, upsert_item, delete_item, move_item, upsert_rule, delete_rule, upsert_event, delete_event, set_default, set_canvas)."
     },
     {
       "name": "clear_screen",
@@ -124,14 +184,14 @@
       "text": "Show a recipe for ${arguments.dish} for 4 people on the TV with show_slides: first an ingredients slide, then one numbered step per slide with large text and timings in bold. Keep tips in the notes. Check the first slide with screen_snapshot; I will say \"next\" while cooking and you move with slides_control."
     },
     {
-      "name": "kids_quiz",
-      "description": "A friendly quiz on the TV with a live scoreboard.",
+      "name": "family_quiz",
+      "description": "A friendly quiz for the whole room on the TV with a live scoreboard.",
       "arguments": [
         "topic",
-        "age",
+        "level",
         "questions"
       ],
-      "text": "Run a 8-question quiz about ${arguments.topic} for 8-year-olds on the TV. Use show_slides with one colourful question per slide (big text, 3 answer options labelled A, B, C, answers in the notes, not on screen). When I tell you who answered, show the score with show_html once and keep it current with update_html data. Be encouraging."
+      "text": "Run a 8-question medium quiz about ${arguments.topic} on the TV. Use show_slides with one colourful question per slide (big text, 3 answer options labelled A, B, C, answers in the notes, not on screen). When I tell you who answered, show the score with show_html once and keep it current with update_html data. Be encouraging."
     }
   ],
   "keywords": [

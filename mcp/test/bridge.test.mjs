@@ -148,7 +148,7 @@ test('never reached a TV: the bundled catalog answers initialize, tools/list and
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.match(init.result.instructions, /screen_snapshot/);
   const tools = JSON.parse(await dead('{"jsonrpc":"2.0","id":2,"method":"tools/list"}')).result.tools.map((t) => t.name);
-  assert.ok(tools.includes('show_slides') && tools.includes('screen_snapshot') && tools.includes('open_in_app') && tools.length === 15);
+  assert.ok(tools.includes('show_slides') && tools.includes('screen_snapshot') && tools.includes('open_in_app') && tools.includes('show_web') && tools.includes('show_map') && tools.includes('show_widget') && tools.includes('ask_viewer') && tools.includes('overlay') && tools.includes('signage') && tools.length === 30);
   const prompts = JSON.parse(await dead('{"jsonrpc":"2.0","id":3,"method":"prompts/list"}')).result.prompts;
   assert.equal(prompts.length, 4);
 });
@@ -188,7 +188,7 @@ test('auto bridge: unlinked it offers link_tv, links with the TV code, then forw
   assert.match(ok.result.content[0].text, /Linked with Living Room/);
   assert.equal(loadConfig(cfgDir).key, KEY);
   const after = JSON.parse(await b('{"jsonrpc":"2.0","id":9,"method":"tools/list"}')).result.tools.map((t) => t.name);
-  assert.deepEqual(after, ['show_text', 'link_tv']); // the TV's own list, plus link_tv
+  assert.deepEqual(after, ['show_text', 'link_tv', 'show_local_file']); // the TV's own list, plus local bridge tools
   assert.equal(calls.at(-1).auth, `Bearer ${KEY}`);
 });
 

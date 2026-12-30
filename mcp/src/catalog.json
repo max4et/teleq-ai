@@ -6,6 +6,9 @@
       },
       "prompts": {
         "listChanged": false
+      },
+      "resources": {
+        "listChanged": false
       }
     },
     "serverInfo": {
@@ -13,14 +16,14 @@
       "title": "TeleQ TV",
       "version": "catalog"
     },
-    "instructions": "This server controls one TV in the user's home through the TeleQ app. Put content up with show_text, show_slides, show_html, show_image, show_queue and play_video; every show_* call returns an id that update_text / update_html / slides_control use. Design for a 10-foot screen: 16:9, dark background, light text, at least 28 px body text and 48 px headings at 1080p, at most about 6 lines or bullets per screen, no scrolling, nothing interactive, keep 5% margins (TV overscan) and leave the top-right corner free for the TeleQ badge. After showing something important, call screen_snapshot to see what the TV really shows and fix overflow or tiny text with update_html or by showing it again. Video frames may appear black in snapshots. For presentations use show_slides (one idea per slide, speaker notes in notes) and slides_control to move; the viewer can also use ←/→ on the remote. For live boards (scores, timers, progress) show_html once and push new values with update_html data; the page receives them as window \"message\" events with {type:\"teleq:update\", data}. Pages have no network access: inline everything. To find and play something (an episode, a cartoon, a film, music): read tv_status language and country, search the web in that language unless the user named another, pick an official source (the official YouTube, Rutube or VK Video channel, or a streaming service available there; prefer ones in services_installed) and call open_in_app with its link. Never use pirate copies; if only a paid service has it, open its page and say a subscription may be needed. Direct video files (.mp4, .m3u8, .mpd) go to play_video. Use notify for a short heads-up without interrupting what is playing; it is limited to one every 10 s. Call tv_status first if unsure what is on screen; its capabilities list says which tools this TV supports (older TVs may lack some: ask the user to update TeleQ). The user sees on the TV which assistant put content up and can stop it with Back on the remote. Don't show anything the user didn't ask for."
+    "instructions": "This server controls one TV in the user's home through the TeleQ app. Pick the tool by what you have: text/list/recipe → show_text (patch with update_text); structured menu/board → canvas (action show/update); ready-made dashboard/timer/scoreboard/kanban/checklist/weather/qr → show_widget (live-patch via update_html); presentation → show_slides (with optional per-slide data; navigate, edit or push live data via slides_control); custom sandboxed mini-app → show_html (window.teleq SDK with onUpdate/onCall/emit/store/dpad, patch via update_html); multi-zone layout → scene (action show/update); persistent overlay (clock/timer/ticker/qr/badge) → overlay (action set/clear/clear_all); live web page → show_web (inspect/interact via web_control including read/type/key/css_inject); place/route → show_map; video service → open_in_app; photo/video → show_image / play_video / show_queue (control & edit queue via playback); tracks/subtitles → media_tracks; two-way room feedback → ask_viewer and events (action get/wait); offline speech/chimes → audio (action speak/play_sound); volume/rotation/display_mode/apps → tv_settings; digital signage → signage; bookmarks & undo → library (action list/get/save/save_current/show/delete/undo). Read current content with get_content (or MCP resource teleq://tv/current) before patching in a new session. Read teleq://tv/templates for widget schemas. Design for a 10-foot screen: 16:9, dark background, light text, >=28 px body and >=48 px headings at 1080p, 5% margins, no scrolling. Check important visuals with screen_snapshot. Call tv_status first if unsure what is on screen; its features and capabilities lists declare exactly what this screen supports. The user always sees who put content up and can stop it with Back."
   },
   "tools": {
     "tools": [
       {
         "name": "tv_status",
         "title": "TV status",
-        "description": "Check what the TV is showing right now (and its id, slide or queue position), whether a phone is also connected, the screen size and safe area, which tools this TV supports (capabilities), the language and country of the TV (search for content in that language) and which video services have their app on it (services_installed). Call this before changing the screen if you are unsure what is on it.",
+        "description": "Check what the TV is showing right now (id, slide/queue position, playback speed/loop, Showcase status, rotation, event_seq), phone connection, screen size and safe area, granular platform features (web_page, web_read, snapshot, tracks, volume, tts, rotation, signage, overlays, scenes, ask_viewer, local_upload…), available tools (capabilities), language, country, and installed video services.",
         "inputSchema": {
           "type": "object",
           "properties": {},
@@ -33,6 +36,33 @@
         "annotations": {
           "title": "TV status",
           "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "get_content",
+        "title": "Read current TV content",
+        "description": "Read back the full content currently on screen (tool, arguments, content_id, title) so a new session can inspect and patch it. Same data as MCP resource teleq://tv/current.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Optional content id check."
+            }
+          },
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Reading current content…",
+          "openai/toolInvocation/invoked": "Read current content"
+        },
+        "annotations": {
+          "title": "Read current TV content",
+          "readOnlyHint": true,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         }
@@ -57,6 +87,33 @@
               "minimum": 1,
               "maximum": 3600,
               "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            },
+            "theme": {
+              "type": "string",
+              "enum": [
+                "dark",
+                "light",
+                "midnight",
+                "amber"
+              ],
+              "description": "Optional card color theme. Default dark."
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "large"
+              ],
+              "description": "Optional text scale. Default medium."
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center"
+              ],
+              "description": "Optional text alignment. Default left."
             }
           },
           "required": [
@@ -71,7 +128,7 @@
         "annotations": {
           "title": "Show text on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -98,6 +155,11 @@
                   "html": {
                     "type": "string",
                     "description": "A complete HTML document for this slide, designed for 1920x1080, dark background, no scrolling."
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Optional initial JSON state passed to this HTML slide on frame 0 via window.teleq.onUpdate."
                   },
                   "title": {
                     "type": "string",
@@ -134,15 +196,15 @@
         "annotations": {
           "title": "Present slides on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
       },
       {
         "name": "slides_control",
-        "title": "Move through the slides",
-        "description": "Go to the next, previous, first, last or a given slide of the presentation on screen. Returns the slide number, the count and that slide's notes.",
+        "title": "Control and edit slides",
+        "description": "Navigate a presentation (next, prev, first, last, goto) or, on Android TV, edit slides in place (update_slide, insert_slide, remove_slide, move_slide, set_notes) and push live JSON data / handler call to an HTML slide (update_data). Returns the slide number, count, and speaker notes.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -153,19 +215,73 @@
                 "prev",
                 "first",
                 "last",
-                "goto"
+                "goto",
+                "update_slide",
+                "insert_slide",
+                "remove_slide",
+                "move_slide",
+                "set_notes",
+                "update_data"
               ],
-              "description": "Where to go."
+              "description": "What to do."
             },
             "slide": {
               "type": "integer",
               "minimum": 1,
               "maximum": 50,
-              "description": "Slide number (1-based). Required for \"goto\"."
+              "description": "Slide number (1-based)."
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Destination slide index (1-based) for move_slide."
+            },
+            "markdown": {
+              "type": "string",
+              "description": "Markdown content (up to 20000 chars) for update_slide / insert_slide."
+            },
+            "html": {
+              "type": "string",
+              "description": "HTML document (up to 262144 chars) for update_slide / insert_slide."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional slide title (up to 120 characters)."
+            },
+            "notes": {
+              "type": "string",
+              "description": "Speaker notes (up to 4000 chars); empty string clears."
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "For update_data: JSON pushed to the HTML slide."
+            },
+            "merge": {
+              "type": "boolean",
+              "description": "For update_data: deep-merge with previous slide state."
+            },
+            "call": {
+              "type": "object",
+              "description": "For update_data: safe handler call {name, args}.",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
             },
             "id": {
               "type": "string",
-              "description": "Optional: the id from show_slides, to make sure the right presentation is still on screen."
+              "description": "Optional presentation content id from show_slides."
             }
           },
           "required": [
@@ -174,11 +290,11 @@
           "additionalProperties": false
         },
         "_meta": {
-          "openai/toolInvocation/invoking": "Changing the slide…",
-          "openai/toolInvocation/invoked": "Slide changed"
+          "openai/toolInvocation/invoking": "Updating the slides…",
+          "openai/toolInvocation/invoked": "Slides updated"
         },
         "annotations": {
-          "title": "Move through the slides",
+          "title": "Control and edit slides",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -186,9 +302,112 @@
         }
       },
       {
+        "name": "canvas",
+        "title": "Show or patch a structured board",
+        "description": "Show (action \"show\", default) or patch in place (action \"update\") a TV-safe structured board (menu, price list, grid, schedule list) rendered natively by TeleQ. On show, returns id plus section/item ids. On update, patch theme/template/title/subtitle/footer/currency, upsert/remove sections, or upsert/remove/highlight single items.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "show",
+                "update"
+              ],
+              "description": "Default show."
+            },
+            "id": {
+              "type": "string",
+              "description": "The id returned by the show_* call that put the content up."
+            },
+            "template": {
+              "type": "string",
+              "enum": [
+                "menu",
+                "grid",
+                "list"
+              ],
+              "description": "Layout template."
+            },
+            "theme": {
+              "type": "string",
+              "enum": [
+                "midnight",
+                "espresso",
+                "emerald",
+                "burgundy",
+                "ivory"
+              ],
+              "description": "Color theme."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional board title (up to 120 characters)."
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "Subtitle (up to 120 chars)."
+            },
+            "footer": {
+              "type": "string",
+              "description": "Footer line."
+            },
+            "currency": {
+              "type": "string",
+              "description": "Currency suffix/prefix."
+            },
+            "sections": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "description": "For show: sections containing items."
+            },
+            "upsert_section": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "For update: add or rename a section."
+            },
+            "remove_section": {
+              "type": "string",
+              "description": "For update: section id or name to remove."
+            },
+            "upsert_item": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "For update: add or patch a single item (matched by id or name)."
+            },
+            "remove_item": {
+              "type": "string",
+              "description": "For update: item id or exact name to remove."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating the board…",
+          "openai/toolInvocation/invoked": "Board updated"
+        },
+        "annotations": {
+          "title": "Show or patch a structured board",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
         "name": "show_html",
         "title": "Show an HTML page on the TV",
-        "description": "Show a self-contained HTML page (a dashboard, a chart, a scoreboard, a timer, a visual) full screen on the TV. It runs in a locked-down sandbox: scripts and CSS work, but there is no network access, so inline everything; images may be data: URIs or https:// URLs. Design for 1920x1080, large type, dark background, no scrolling, no input. To change values later without reloading, listen for window \"message\" events whose data is {type:\"teleq:update\", data} and call update_html. Returns an id.",
+        "description": "Show a self-contained HTML page (a dashboard, a chart, a scoreboard, a timer, a mini-app) full screen on the TV. It runs in a locked-down sandbox: scripts and CSS work, no network access, so inline everything. On Android TV, TeleQ injects window.teleq: teleq.onUpdate(fn) (receives initial data immediately without races), teleq.onCall(name, fn), teleq.emit(name, payload) (sent to events action get/wait), teleq.store.get/set/remove (isolated persistent KV storage scoped by app_id), and teleq.dpad (automatic TV remote arrow/OK focus). Returns an id.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -205,6 +424,19 @@
               "minimum": 1,
               "maximum": 3600,
               "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            },
+            "app_id": {
+              "type": "string",
+              "description": "Optional stable app id (letters, digits, _, -) for isolated persistent window.teleq.store across reloads and sessions."
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Optional initial JSON state delivered immediately to window.teleq.onUpdate(fn) without race conditions."
+            },
+            "dpad": {
+              "type": "boolean",
+              "description": "Forward TV remote arrows/OK to window.teleq.dpad (default true)."
             }
           },
           "required": [
@@ -219,7 +451,7 @@
         "annotations": {
           "title": "Show an HTML page on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -227,7 +459,7 @@
       {
         "name": "update_text",
         "title": "Update the text on the TV",
-        "description": "Replace the text of a card shown with show_text, in place and without flicker. Only works while that card is still on screen.",
+        "description": "Update a card shown with show_text, in place and without flicker: replace the text, append to it, patch a substring (find/replace), or change its title/theme/size/align. Only works while that card is still on screen.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -237,16 +469,59 @@
             },
             "markdown": {
               "type": "string",
-              "description": "The new text (Markdown subset). Up to 20000 characters."
+              "description": "The new text (for replace) or text to add (for append). Up to 20000 characters."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "replace",
+                "append",
+                "patch"
+              ],
+              "description": "How to apply the text edit. Default replace."
+            },
+            "find": {
+              "type": "string",
+              "description": "Exact substring to replace (required for mode \"patch\")."
+            },
+            "replace": {
+              "type": "string",
+              "description": "Replacement text for mode \"patch\" (empty string deletes the match)."
             },
             "title": {
               "type": "string",
               "description": "Optional new heading (up to 120 characters)."
+            },
+            "theme": {
+              "type": "string",
+              "enum": [
+                "dark",
+                "light",
+                "midnight",
+                "amber"
+              ],
+              "description": "Optional card color theme."
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "large"
+              ],
+              "description": "Optional text scale."
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center"
+              ],
+              "description": "Optional text alignment."
             }
           },
           "required": [
-            "id",
-            "markdown"
+            "id"
           ],
           "additionalProperties": false
         },
@@ -257,7 +532,7 @@
         "annotations": {
           "title": "Update the text on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -265,7 +540,7 @@
       {
         "name": "update_html",
         "title": "Update the page on the TV",
-        "description": "Update a page shown with show_html. With data, the page stays and receives a window \"message\" event {type:\"teleq:update\", data} (no reload, no flicker; up to 64 KB of JSON). With html, the page is replaced (a short reload). Only works while that page is still on screen.",
+        "description": "Update a page shown with show_html. With data, the page stays and receives a window \"message\" event {type:\"teleq:update\", data} (no reload, no flicker; up to 64 KB of JSON). Set merge:true to deep-merge data into the previous state instead of replacing it. Optional call dispatches a safe handler message {type:\"teleq:call\", name, args}. With html, the page is replaced. Only works while that page is still on screen.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -277,6 +552,29 @@
               "type": "object",
               "additionalProperties": true,
               "description": "New values for the page, delivered as message event data."
+            },
+            "merge": {
+              "type": "boolean",
+              "description": "When true, deep-merges data with the last JSON state sent to this page."
+            },
+            "call": {
+              "type": "object",
+              "description": "Optional safe handler call dispatched as {type:\"teleq:call\", name, args} (and calls window.__teleqHandlers[name](args) if registered).",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Handler name (letters, digits, underscore)."
+                },
+                "args": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Optional JSON arguments."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
             },
             "html": {
               "type": "string",
@@ -295,7 +593,7 @@
         "annotations": {
           "title": "Update the page on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -328,7 +626,7 @@
         "annotations": {
           "title": "Show an image on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": true
         }
@@ -390,7 +688,7 @@
         "annotations": {
           "title": "Show several photos and videos",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": true
         }
@@ -409,6 +707,12 @@
             "title": {
               "type": "string",
               "description": "Optional title shown on the TV (up to 120 characters)."
+            },
+            "start_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "description": "Optional: start this many seconds in (to continue where the viewer was). Default: from the beginning."
             }
           },
           "required": [
@@ -423,7 +727,7 @@
         "annotations": {
           "title": "Play a video on the TV",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": true
         }
@@ -431,7 +735,7 @@
       {
         "name": "open_in_app",
         "title": "Open a video service on the TV",
-        "description": "Open an episode, a cartoon, a film, a music video or a channel in the TV's own app for that service: YouTube, YouTube Kids, Rutube, VK Video, Kinopoisk, ivi, Okko, Wink, START, PREMIER, KION, more.tv, Smotrim, MEGOGO, Netflix, Prime Video, Disney+, Max, Apple TV, Twitch, Vimeo, Dailymotion, Crunchyroll, Pluto TV, Tubi. Find the official link with web search first (in the TV's language, see tv_status). The service's app then plays it (TeleQ leaves the screen; the user returns with Back/Home). Official sources only.",
+        "description": "Open an episode, a cartoon, a film, a music video or a channel in the TV's own app for that service: YouTube, YouTube Kids, Rutube, VK Video, Kinopoisk, ivi, Okko, Wink, START, PREMIER, KION, more.tv, Smotrim, MEGOGO, Netflix, Prime Video, Disney+, Max, Apple TV, Twitch, Vimeo, Dailymotion, Crunchyroll, Pluto TV, Tubi. It needs the official link to that content (tv_status gives the TV's language and country). The service's app then plays it (TeleQ leaves the screen; the user returns with Back/Home). Official sources only.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -462,9 +766,942 @@
         "annotations": {
           "title": "Open a video service on the TV",
           "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "show_web",
+        "title": "Open a live web page on the TV",
+        "description": "Open a real web page full screen on the TV and keep it live (no logins/cookies, LAN blocked). Call web_control (action \"read\") or screen_snapshot afterwards to inspect it. Returns an id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Public https:// address of the page."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional title (not drawn; used in the status) (up to 120 characters)."
+            },
+            "zoom_percent": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 300,
+              "description": "Optional page zoom in percent (50-300)."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Opening the page on the TV…",
+          "openai/toolInvocation/invoked": "Page is on the TV"
+        },
+        "annotations": {
+          "title": "Open a live web page on the TV",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "show_map",
+        "title": "Show a map on the TV",
+        "description": "Show a live map full screen on the TV: a place or an address (query), a point (lat and lon), or a route (route.from → route.to). Give exactly one of query, lat+lon or route. TeleQ picks a map service that works in the TV's country (Yandex Maps in Russia and nearby countries, Google Maps elsewhere) unless provider names one; OpenStreetMap needs no account anywhere. Returns an id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "A place, an address or a search, with the city (\"Red Square, Moscow\", \"pharmacies near Tverskaya 7, Moscow\")."
+            },
+            "lat": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90,
+              "description": "Latitude of a point (with lon)."
+            },
+            "lon": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180,
+              "description": "Longitude of a point (with lat)."
+            },
+            "route": {
+              "type": "object",
+              "description": "A route between two places (addresses with the city, or \"lat,lon\").",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "Start."
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Destination."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "driving",
+                    "walking",
+                    "transit",
+                    "cycling"
+                  ],
+                  "description": "Optional, default driving."
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "zoom": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Optional zoom level (1 world … 20 building)."
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "map",
+                "satellite",
+                "traffic"
+              ],
+              "description": "Optional map layer (traffic: Yandex and Google only)."
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "yandex",
+                "google",
+                "osm"
+              ],
+              "description": "Optional map service. Default auto (by the TV's country)."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional title (not drawn; used in the status) (up to 120 characters)."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Showing the map on the TV…",
+          "openai/toolInvocation/invoked": "Map is on the TV"
+        },
+        "annotations": {
+          "title": "Show a map on the TV",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "web_control",
+        "title": "Interact with or read the live page",
+        "description": "Interact with or inspect the live page/map on the TV: scroll, page up/down, top/bottom, scroll_to, auto_scroll, zoom_in/out, set_zoom, set_user_agent (tv/desktop/mobile), css_inject (custom css / dark_mode), back/forward/reload, tap (x/y 0..1), type (into focused field), key, or read (returns title, URL, visible text, and clickable elements with 0..1 coordinates).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "scroll_down",
+                "scroll_up",
+                "scroll_left",
+                "scroll_right",
+                "page_down",
+                "page_up",
+                "top",
+                "bottom",
+                "zoom_in",
+                "zoom_out",
+                "set_zoom",
+                "set_user_agent",
+                "css_inject",
+                "scroll_to",
+                "auto_scroll",
+                "back",
+                "forward",
+                "reload",
+                "tap",
+                "type",
+                "key",
+                "read"
+              ],
+              "description": "What to do."
+            },
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "For tap/scroll_to: horizontal position 0..1."
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "For tap/scroll_to: vertical position 0..1."
+            },
+            "text": {
+              "type": "string",
+              "description": "For type: text to enter."
+            },
+            "submit": {
+              "type": "boolean",
+              "description": "For type: submit after typing."
+            },
+            "key": {
+              "type": "string",
+              "enum": [
+                "enter",
+                "escape",
+                "tab",
+                "arrow_up",
+                "arrow_down",
+                "arrow_left",
+                "arrow_right",
+                "backspace",
+                "space"
+              ],
+              "description": "For key: virtual key."
+            },
+            "zoom_percent": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 300,
+              "description": "For set_zoom (50-300)."
+            },
+            "user_agent": {
+              "type": "string",
+              "enum": [
+                "tv",
+                "desktop",
+                "mobile"
+              ],
+              "description": "For set_user_agent."
+            },
+            "css": {
+              "type": "string",
+              "description": "For css_inject (up to 16 KB)."
+            },
+            "dark_mode": {
+              "type": "boolean",
+              "description": "For css_inject: apply dark filter."
+            },
+            "selector": {
+              "type": "string",
+              "description": "For scroll_to: CSS selector."
+            },
+            "speed_px_s": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 400,
+              "description": "For auto_scroll: px/s (0 stops)."
+            },
+            "max_text_chars": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8000,
+              "description": "For read: max visible text chars."
+            },
+            "max_elements": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 80,
+              "description": "For read: max interactive elements."
+            },
+            "id": {
+              "type": "string",
+              "description": "Optional page id."
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Controlling the page…",
+          "openai/toolInvocation/invoked": "Done"
+        },
+        "annotations": {
+          "title": "Interact with or read the live page",
+          "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": true
+        }
+      },
+      {
+        "name": "overlay",
+        "title": "Manage persistent TV overlays",
+        "description": "Pin, clear one, or clear all persistent overlays over whatever is on screen (clock, timer, ticker, qr, badge). Slots: top_left, top_right, bottom_left, bottom_right, bottom_bar, side_right.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "set",
+                "clear",
+                "clear_all"
+              ],
+              "description": "Default set."
+            },
+            "slot": {
+              "type": "string",
+              "enum": [
+                "top_left",
+                "top_right",
+                "bottom_left",
+                "bottom_right",
+                "bottom_bar",
+                "side_right"
+              ],
+              "description": "Target slot."
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "clock",
+                "timer",
+                "ticker",
+                "qr",
+                "badge"
+              ],
+              "description": "Overlay type (for action set)."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional short heading (badge) (up to 120 characters)."
+            },
+            "text": {
+              "type": "string",
+              "description": "Main text (badge up to 300, ticker up to 600)."
+            },
+            "label": {
+              "type": "string",
+              "description": "Optional small label."
+            },
+            "icon": {
+              "type": "string",
+              "description": "Optional emoji/icon prefix."
+            },
+            "tone": {
+              "type": "string",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "description": "Color tone."
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "12h"
+              ],
+              "description": "For clock."
+            },
+            "show_date": {
+              "type": "boolean",
+              "description": "For clock."
+            },
+            "show_seconds": {
+              "type": "boolean",
+              "description": "For clock."
+            },
+            "seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400,
+              "description": "For timer."
+            },
+            "target_iso": {
+              "type": "string",
+              "description": "For timer (ISO-8601)."
+            },
+            "on_done_text": {
+              "type": "string",
+              "description": "For timer."
+            },
+            "speak_on_done": {
+              "type": "boolean",
+              "description": "For timer: speak when finished."
+            },
+            "sound_on_done": {
+              "type": "string",
+              "enum": [
+                "chime",
+                "bell",
+                "timer_done",
+                "correct",
+                "wrong",
+                "notification"
+              ],
+              "description": "For timer: chime when finished."
+            },
+            "speed": {
+              "type": "string",
+              "enum": [
+                "slow",
+                "normal",
+                "fast"
+              ],
+              "description": "For ticker."
+            },
+            "data": {
+              "type": "string",
+              "description": "For qr: text/URL."
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "large"
+              ],
+              "description": "For qr/clock."
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0.3,
+              "maximum": 1,
+              "description": "Opacity (0.3..1.0)."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating overlay…",
+          "openai/toolInvocation/invoked": "Overlay updated"
+        },
+        "annotations": {
+          "title": "Manage persistent TV overlays",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "scene",
+        "title": "Show or update a multi-zone scene",
+        "description": "Display (action \"show\", default) or patch a single zone/layout (action \"update\") in a multi-zone screen (fullscreen, split_h, split_v, pip, quad with text/html/image/web/map/clock/qr/video zones).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "show",
+                "update"
+              ],
+              "description": "Default show."
+            },
+            "id": {
+              "type": "string",
+              "description": "The id returned by the show_* call that put the content up."
+            },
+            "layout": {
+              "type": "string",
+              "enum": [
+                "fullscreen",
+                "split_h",
+                "split_v",
+                "pip",
+                "quad"
+              ],
+              "description": "Grid layout."
+            },
+            "zones": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "description": "For show: zone definitions."
+            },
+            "zone_id": {
+              "type": "string",
+              "description": "For update: zone to patch."
+            },
+            "zone": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "For update: replacement zone definition."
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "For update: JSON pushed to an HTML zone without reload."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional scene title (up to 120 characters)."
+            },
+            "gap_px": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "description": "Gap between zones (default 8)."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating scene…",
+          "openai/toolInvocation/invoked": "Scene updated"
+        },
+        "annotations": {
+          "title": "Show or update a multi-zone scene",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "audio",
+        "title": "Speak aloud or play a sound on the TV",
+        "description": "Offline local Android TTS (action \"speak\", optional duck_media) or built-in chime / short https:// audio clip (action \"play_sound\").",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "speak",
+                "play_sound"
+              ],
+              "description": "Audio action."
+            },
+            "text": {
+              "type": "string",
+              "description": "For speak (up to 1000 chars)."
+            },
+            "language": {
+              "type": "string",
+              "description": "For speak: BCP-47 tag (e.g. \"ru\", \"en-US\")."
+            },
+            "rate": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "For speak: speech rate."
+            },
+            "pitch": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "For speak: speech pitch."
+            },
+            "interrupt": {
+              "type": "boolean",
+              "description": "For speak: interrupt current phrase."
+            },
+            "sound": {
+              "type": "string",
+              "enum": [
+                "chime",
+                "bell",
+                "timer_done",
+                "correct",
+                "wrong",
+                "notification"
+              ],
+              "description": "For play_sound."
+            },
+            "url": {
+              "type": "string",
+              "description": "For play_sound: public https:// audio clip."
+            },
+            "volume": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1,
+              "description": "For play_sound (default 0.8)."
+            },
+            "duck_media": {
+              "type": "boolean",
+              "description": "Lower video volume while playing (default true)."
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Playing on the TV…",
+          "openai/toolInvocation/invoked": "Done"
+        },
+        "annotations": {
+          "title": "Speak aloud or play a sound on the TV",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "tv_settings",
+        "title": "TV volume, display and app settings",
+        "description": "Inspect or change TV settings: get, set_volume (0-100), adjust_volume (+/-), mute/unmute, set_rotation (0/90/180/270), set_display_mode (normal/ambient/dim/blackout), set_keep_awake, and (with separate APPS permission) list_apps / open_app.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "get",
+                "set_volume",
+                "adjust_volume",
+                "mute",
+                "unmute",
+                "set_rotation",
+                "set_display_mode",
+                "set_keep_awake",
+                "list_apps",
+                "open_app"
+              ],
+              "description": "Setting action."
+            },
+            "volume": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "delta": {
+              "type": "integer",
+              "minimum": -100,
+              "maximum": 100
+            },
+            "rotation": {
+              "type": "integer",
+              "enum": [
+                0,
+                90,
+                180,
+                270
+              ]
+            },
+            "display_mode": {
+              "type": "string",
+              "enum": [
+                "normal",
+                "ambient",
+                "dim",
+                "blackout"
+              ]
+            },
+            "dim_percent": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 95
+            },
+            "keep_awake": {
+              "type": "boolean"
+            },
+            "query": {
+              "type": "string"
+            },
+            "package_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating TV settings…",
+          "openai/toolInvocation/invoked": "TV settings updated"
+        },
+        "annotations": {
+          "title": "TV volume, display and app settings",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "ask_viewer",
+        "title": "Ask the viewer on the TV",
+        "description": "Show an interactive question (choice 2-6, yes_no, scale 1-10, confirm) answered with the remote arrows and OK (Back cancels). Waits by default (wait:true) or emits prompt_answered via events.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "description": "Short question (up to 240 chars)."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "choice",
+                "yes_no",
+                "scale",
+                "confirm"
+              ],
+              "description": "Default choice."
+            },
+            "options": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "default_option": {
+              "type": "string"
+            },
+            "timeout_s": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120
+            },
+            "wait": {
+              "type": "boolean"
+            },
+            "overlay": {
+              "type": "boolean"
+            },
+            "speak": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "question"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Asking the viewer on the TV…",
+          "openai/toolInvocation/invoked": "Viewer answered"
+        },
+        "annotations": {
+          "title": "Ask the viewer on the TV",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "events",
+        "title": "Read or wait for TV events",
+        "description": "Read recent events (action \"get\") or long-poll for the next matching viewer/TV event (action \"wait\") from the ring buffer (slide_changed, playback_changed, viewer_back, page_url_changed, signage_changed, prompt_answered, html_event).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "get",
+                "wait"
+              ],
+              "description": "Default get."
+            },
+            "since_seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 55
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Checking TV events…",
+          "openai/toolInvocation/invoked": "Done"
+        },
+        "annotations": {
+          "title": "Read or wait for TV events",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "show_widget",
+        "title": "Show a ready-made TV widget",
+        "description": "Show a crisp, zero-network 10-foot widget without writing HTML: clock, timer, countdown, scoreboard, kanban, checklist, gallery, weather_card, qr_card. Update live via update_html (data, merge:true). Read teleq://tv/templates for fields.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "widget": {
+              "type": "string",
+              "enum": [
+                "clock",
+                "timer",
+                "countdown",
+                "scoreboard",
+                "kanban",
+                "checklist",
+                "gallery",
+                "weather_card",
+                "qr_card"
+              ]
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "theme": {
+              "type": "string",
+              "enum": [
+                "dark",
+                "midnight",
+                "emerald",
+                "amber",
+                "ivory"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional optional widget title (up to 120 characters)."
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600,
+              "description": "Optional: clear the screen after this many seconds (1-3600). Without it the content stays until replaced or stopped."
+            }
+          },
+          "required": [
+            "widget"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Putting widget on the TV…",
+          "openai/toolInvocation/invoked": "Widget is on the TV"
+        },
+        "annotations": {
+          "title": "Show a ready-made TV widget",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      {
+        "name": "library",
+        "title": "Bookmarks and undo for TV screens",
+        "description": "Manage named screen bookmarks (list, get, save, save_current, show, delete) or restore the previous screen (action \"undo\").",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "get",
+                "save",
+                "save_current",
+                "show",
+                "delete",
+                "undo"
+              ],
+              "description": "Library operation."
+            },
+            "name": {
+              "type": "string",
+              "description": "Bookmark name (1-48 chars: a-z, 0-9, _, -)."
+            },
+            "tool": {
+              "type": "string"
+            },
+            "arguments": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional optional display title (up to 120 characters)."
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating TV library…",
+          "openai/toolInvocation/invoked": "Library updated"
+        },
+        "annotations": {
+          "title": "Bookmarks and undo for TV screens",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
         }
       },
       {
@@ -512,14 +1749,76 @@
         "annotations": {
           "title": "See the TV screen",
           "readOnlyHint": true,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         }
       },
       {
+        "name": "media_tracks",
+        "title": "Control audio and subtitle tracks",
+        "description": "List or switch audio and subtitle tracks of the video playing on the TV, or attach an external subtitle from a public https:// URL or inline SRT/WebVTT text.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "select_audio",
+                "select_subtitle",
+                "add_subtitle"
+              ],
+              "description": "What to do."
+            },
+            "track_id": {
+              "type": "string",
+              "description": "Track id from list (\"off\" disables subtitles)."
+            },
+            "url": {
+              "type": "string",
+              "description": "Public https:// subtitle URL."
+            },
+            "content": {
+              "type": "string",
+              "description": "Inline WebVTT or SRT text (up to 256 KB)."
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "vtt",
+                "srt"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "description": "Optional subtitle display label (up to 120 characters)."
+            },
+            "language": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating tracks…",
+          "openai/toolInvocation/invoked": "Tracks updated"
+        },
+        "annotations": {
+          "title": "Control audio and subtitle tracks",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
         "name": "playback",
-        "title": "Control video playback",
-        "description": "Control the video that is playing on the TV: play, pause, seek to a position, or stop.",
+        "title": "Control playback and queue",
+        "description": "Control playback (play, pause, seek, skip_by, speed, loop, next, prev, goto, stop) and on Android TV manage the active queue on the fly (queue_get, queue_append, queue_remove, queue_reorder, queue_clear).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -529,15 +1828,70 @@
                 "play",
                 "pause",
                 "seek",
-                "stop"
+                "skip_by",
+                "speed",
+                "loop",
+                "next",
+                "prev",
+                "goto",
+                "stop",
+                "queue_get",
+                "queue_append",
+                "queue_remove",
+                "queue_reorder",
+                "queue_clear"
               ],
               "description": "What to do."
             },
             "position_s": {
               "type": "number",
               "minimum": 0,
-              "maximum": 86400,
-              "description": "Seconds from the start. Required when action is \"seek\"."
+              "maximum": 86400
+            },
+            "delta_s": {
+              "type": "number",
+              "minimum": -86400,
+              "maximum": 86400
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+            },
+            "loop": {
+              "type": "string",
+              "enum": [
+                "off",
+                "one",
+                "all"
+              ]
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "description": "For queue_append."
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "id": {
+              "type": "string"
             }
           },
           "required": [
@@ -546,13 +1900,138 @@
           "additionalProperties": false
         },
         "_meta": {
-          "openai/toolInvocation/invoking": "Controlling the video…",
+          "openai/toolInvocation/invoking": "Controlling playback…",
           "openai/toolInvocation/invoked": "Done"
         },
         "annotations": {
-          "title": "Control video playback",
+          "title": "Control playback and queue",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        }
+      },
+      {
+        "name": "signage",
+        "title": "Control and manage Showcase",
+        "description": "Control Showcase playback/settings (enable, disable, pause, resume, next, preview, capture_current, set_settings) or manage the saved plan (get, upsert_playlist, delete_playlist, upsert_item, delete_item, move_item, upsert_rule, delete_rule, upsert_event, delete_event, set_default, set_canvas).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "enable",
+                "disable",
+                "pause",
+                "resume",
+                "next",
+                "preview",
+                "capture_current",
+                "set_settings",
+                "get",
+                "upsert_playlist",
+                "delete_playlist",
+                "upsert_item",
+                "delete_item",
+                "move_item",
+                "upsert_rule",
+                "delete_rule",
+                "upsert_event",
+                "delete_event",
+                "set_default",
+                "set_canvas"
+              ],
+              "description": "Showcase action."
+            },
+            "settings": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "playlist_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "shuffle": {
+              "type": "boolean"
+            },
+            "item_id": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string",
+              "enum": [
+                "show_image",
+                "play_video",
+                "show_web",
+                "show_map",
+                "show_text",
+                "show_html",
+                "show_slides"
+              ]
+            },
+            "arguments": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "label": {
+              "type": "string"
+            },
+            "duration_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rule_id": {
+              "type": "string"
+            },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "event_id": {
+              "type": "string"
+            },
+            "start_at": {
+              "type": "string"
+            },
+            "end_at": {
+              "type": "string"
+            },
+            "canvas": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "_meta": {
+          "openai/toolInvocation/invoking": "Updating Showcase…",
+          "openai/toolInvocation/invoked": "Showcase updated"
+        },
+        "annotations": {
+          "title": "Control and manage Showcase",
+          "readOnlyHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -573,7 +2052,7 @@
         "annotations": {
           "title": "Clear the TV screen",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -639,9 +2118,9 @@
         ]
       },
       {
-        "name": "kids_quiz",
-        "title": "Quiz for kids on the TV",
-        "description": "A friendly quiz on the TV with a live scoreboard.",
+        "name": "family_quiz",
+        "title": "Family quiz on the TV",
+        "description": "A friendly quiz for the whole room on the TV with a live scoreboard.",
         "arguments": [
           {
             "name": "topic",
@@ -649,8 +2128,8 @@
             "required": true
           },
           {
-            "name": "age",
-            "description": "Age of the players (default 8).",
+            "name": "level",
+            "description": "How hard: easy, medium or hard (default medium).",
             "required": false
           },
           {

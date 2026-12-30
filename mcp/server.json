@@ -3,7 +3,7 @@
   "name": "io.github.max4et/teleq",
   "title": "TeleQ TV",
   "description": "Show text, slides, images, video and live HTML pages on your TV through the TeleQ app.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "websiteUrl": "https://teleq.online/ai/",
   "repository": {
     "url": "https://github.com/teleq-tv/teleq-ai",
@@ -23,7 +23,7 @@
     {
       "registryType": "npm",
       "identifier": "teleq-mcp",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

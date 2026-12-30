@@ -37,12 +37,12 @@ function toolError(id, text) {
 export function createBridge({ config, onConfig = () => {}, configDir, rediscover = discover, timeoutMs = 20000 }) {
   let current = { ...config };
 
-  async function post(body) {
+  async function post(body, overrideTimeoutMs) {
     return fetch(`http://${current.host}:${current.port}/mcp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${current.key}` },
       body,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(overrideTimeoutMs ?? timeoutMs),
     });
   }
 
@@ -57,12 +57,17 @@ export function createBridge({ config, onConfig = () => {}, configDir, rediscove
   }
 
   async function send(line, msg) {
+    const t = msg?.method === 'tools/call'
+      ? msg.params?.name === 'ask_viewer' ? 128_000
+      : msg.params?.name === 'events' && msg.params?.arguments?.action === 'wait' ? 62_000
+      : undefined
+      : undefined;
     try {
-      return await post(line);
+      return await post(line, t);
     } catch {
       if (!(await relocate())) return null;
       try {
-        return await post(line);
+        return await post(line, t);
       } catch {
         return null;
       }
@@ -158,6 +163,50 @@ export { probe };
 
 // ---- linking from inside the assistant (Claude Desktop extension, no terminal) ----
 
+export const SHOW_LOCAL_FILE_TOOL = {
+  name: 'show_local_file',
+  title: 'Show a local file or data URI on the TV',
+  description:
+    'Send a local image/video file from this computer (path) or a base64 data: URI directly to the linked TV over your local Wi-Fi (never uploaded to the cloud). Supports images (up to 16 MB) and videos (up to 64 MB).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      path: { type: 'string', description: 'Absolute or relative path to a local image/video file.' },
+      data_uri: { type: 'string', description: 'Alternative: base64 data:image/... or data:video/... URI.' },
+      title: { type: 'string', description: 'Optional display title.' },
+    },
+    additionalProperties: false,
+  },
+  annotations: { title: 'Show a local file on the TV', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+};
+
+const LOCAL_MIMES = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.mov': 'video/quicktime',
+};
+
+function readLocalUpload(args) {
+  if (typeof args?.data_uri === 'string' && args.data_uri.startsWith('data:')) {
+    const m = /^data:([^;,]+);base64,(.+)$/s.exec(args.data_uri.trim());
+    if (!m) throw new Error('Invalid base64 data URI.');
+    const mime = m[1].toLowerCase();
+    if (!mime.startsWith('image/') && !mime.startsWith('video/')) throw new Error('Only image/* and video/* data URIs are supported.');
+    return { bytes: Buffer.from(m[2], 'base64'), mime, title: args.title || null };
+  }
+  if (typeof args?.path === 'string' && args.path.trim()) {
+    const p = args.path.trim();
+    const ext = p.slice(p.lastIndexOf('.')).toLowerCase();
+    const mime = LOCAL_MIMES[ext];
+    if (!mime) throw new Error(`Unsupported file type (${ext || 'unknown'}). Use jpg, png, webp, gif, mp4, webm, mkv, or mov.`);
+    const bytes = fs.readFileSync(p);
+    const max = mime.startsWith('video/') ? 64 * 1024 * 1024 : 16 * 1024 * 1024;
+    if (bytes.length === 0 || bytes.length > max) throw new Error(`File must be 1 byte to ${max / (1024 * 1024)} MB.`);
+    const base = p.split(/[\\/]/).pop();
+    return { bytes, mime, title: args.title || base || null };
+  }
+  throw new Error('Provide either "path" or "data_uri".');
+}
+
 export const LINK_TV_TOOL = {
   name: 'link_tv',
   title: 'Link a TV',
@@ -235,13 +284,34 @@ export function createAutoBridge({ configDir, deps, defaultHost = process.env.TE
     }
     const isRequest = msg && msg.id !== undefined && msg.id !== null && typeof msg.method === 'string';
     if (isRequest && msg.method === 'tools/call' && msg.params?.name === 'link_tv') return linkTv(msg.id, msg.params.arguments);
+    if (isRequest && msg.method === 'tools/call' && msg.params?.name === 'show_local_file') {
+      const cfg = config();
+      if (!cfg) return text(msg.id, NOT_LINKED, true);
+      try {
+        const { bytes, mime, title } = readLocalUpload(msg.params.arguments);
+        const qs = title ? `?title=${encodeURIComponent(title)}` : '';
+        const res = await fetch(`http://${cfg.host}:${cfg.port}/agent/upload${qs}`, {
+          method: 'POST',
+          headers: { 'Content-Type': mime, Authorization: `Bearer ${cfg.key}` },
+          body: bytes,
+          signal: AbortSignal.timeout(60000),
+        });
+        if (!res.ok) return text(msg.id, `TV refused upload (HTTP ${res.status}).`, true);
+        return text(msg.id, `Uploaded ${mime} (${Math.round(bytes.length / 1024)} KB) directly to the TV over LAN.`);
+      } catch (e) {
+        return text(msg.id, e.message, true);
+      }
+    }
     const linked = ensure();
     if (linked) {
       const out = await linked.handle(line);
       if (out && isRequest && msg.method === 'tools/list') {
         try {
           const reply = JSON.parse(out);
-          if (Array.isArray(reply.result?.tools) && !reply.result.tools.some((t) => t.name === 'link_tv')) reply.result.tools.push(LINK_TV_TOOL);
+          if (Array.isArray(reply.result?.tools)) {
+            if (!reply.result.tools.some((t) => t.name === 'link_tv')) reply.result.tools.push(LINK_TV_TOOL);
+            if (!reply.result.tools.some((t) => t.name === 'show_local_file')) reply.result.tools.push(SHOW_LOCAL_FILE_TOOL);
+          }
           return JSON.stringify(reply);
         } catch {
           return out;
