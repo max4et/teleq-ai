@@ -1,0 +1,26 @@
+{
+  "$schema": "https://cursor.com/schemas/cursor-plugin/plugin.json",
+  "name": "teleq",
+  "version": "1.3.0",
+  "description": "Show text, slides, pictures, video and live HTML dashboards on your TV with TeleQ, and see what it shows.",
+  "author": {
+    "name": "TeleQ",
+    "email": "support@teleq.online",
+    "url": "https://teleq.online"
+  },
+  "homepage": "https://teleq.online/ai/",
+  "repository": "https://github.com/teleq-tv/teleq-ai",
+  "license": "MIT",
+  "keywords": [
+    "tv",
+    "android-tv",
+    "presentation",
+    "slides",
+    "mcp"
+  ],
+  "mcpServers": {
+    "teleq": {
+      "url": "https://relay.teleq.online/mcp"
+    }
+  }
+}
