@@ -6,7 +6,7 @@
   "version": "1.2.0",
   "websiteUrl": "https://teleq.online/ai/",
   "repository": {
-    "url": "https://github.com/max4et/teleq-ai",
+    "url": "https://github.com/teleq-tv/teleq-ai",
     "source": "github",
     "subfolder": "mcp"
   },

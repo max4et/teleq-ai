@@ -8,9 +8,9 @@
   "files": ["bin", "src", "README.md", "LICENSE"],
   "engines": { "node": ">=18.17" },
   "scripts": { "test": "node --test test/*.test.mjs", "pack:mcpb": "node scripts/pack-mcpb.mjs" },
-  "repository": { "type": "git", "url": "git+https://github.com/max4et/teleq-ai.git", "directory": "mcp" },
+  "repository": { "type": "git", "url": "git+https://github.com/teleq-tv/teleq-ai.git", "directory": "mcp" },
   "homepage": "https://teleq.online/ai/",
-  "bugs": { "url": "https://github.com/max4et/teleq-ai/issues", "email": "support@teleq.online" },
+  "bugs": { "url": "https://github.com/teleq-tv/teleq-ai/issues", "email": "support@teleq.online" },
   "keywords": ["mcp", "mcp-server", "model-context-protocol", "tv", "android-tv", "claude", "chatgpt", "teleq", "presentation", "smart-tv"],
   "license": "MIT"
 }

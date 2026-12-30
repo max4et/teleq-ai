@@ -12,7 +12,7 @@ Lets Claude put things on your Android TV through the [TeleQ](https://teleq.onli
 Install:
 
 ```
-/plugin marketplace add max4et/teleq-ai
+/plugin marketplace add teleq-tv/teleq-ai
 /plugin install teleq@teleq
 ```
 
@@ -20,4 +20,4 @@ Away from home Wi-Fi, use the cloud connector instead of the local server:
 `claude mcp add --transport http teleq https://relay.teleq.online/mcp`.
 
 `skills/teleq-tv/SKILL.md`, `.mcp.json` and `.claude-plugin/plugin.json` are generated in TeleQ's main
-repository (`tools/ai/`) and copied to the public repository https://github.com/max4et/teleq-ai.
+repository (`tools/ai/`) and copied to the public repository https://github.com/teleq-tv/teleq-ai.

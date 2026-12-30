@@ -19,14 +19,14 @@ what the TV shows so the assistant can fix its own layout. Set-up for every clie
 **Claude Code**
 
 ```
-/plugin marketplace add max4et/teleq-ai
+/plugin marketplace add teleq-tv/teleq-ai
 /plugin install teleq@teleq
 ```
 
 **Gemini CLI**
 
 ```
-gemini extensions install https://github.com/max4et/teleq-ai
+gemini extensions install https://github.com/teleq-tv/teleq-ai
 ```
 
 **Anything else that speaks MCP** (Claude Desktop, Cursor, VS Code…): `npx -y teleq-mcp`, linked once with
